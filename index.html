@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cashew Process Unit Tracker</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --panel: #ffffff;
+    --ink: #2a241c;
+    --muted: #7a6f60;
+    --line: #e7dfd2;
+    --accent: #8b5a2b;
+    --accent-soft: #f1e6d4;
+    --good: #2f7a3a;
+    --warn: #b35900;
+    --bad: #a8261a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 14px 20px; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
+  header .meta { font-size: 12px; opacity: 0.85; }
+  nav.tabs { display: flex; gap: 2px; padding: 0 12px; background: #fff;
+    border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav.tabs button { background: transparent; border: 0; padding: 12px 16px;
+    font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 16px 20px 60px; max-width: 1200px; margin: 0 auto; }
+  section.view { display: none; }
+  section.view.active { display: block; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .row > * { flex: 0 0 auto; }
+  .grow { flex: 1 1 200px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  input, select, textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--line);
+    border-radius: 5px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  input[type=number] { width: 110px; }
+  input[type=date] { width: 150px; }
+  textarea { width: 100%; min-height: 50px; resize: vertical; }
+  button.btn { padding: 7px 14px; border: 1px solid var(--accent); background: var(--accent);
+    color: #fff; border-radius: 5px; cursor: pointer; font: inherit; }
+  button.btn:hover { filter: brightness(0.95); }
+  button.btn.ghost { background: #fff; color: var(--accent); }
+  button.btn.danger { background: #fff; color: var(--bad); border-color: var(--bad); }
+  button.btn.small { padding: 4px 10px; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: var(--ink); font-weight: 600; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.4px; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: #fbf6ec; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .badge.done { background: #dff2e1; color: var(--good); }
+  .badge.open { background: #fdebd2; color: var(--warn); }
+  .yield-good { color: var(--good); font-weight: 600; }
+  .yield-mid { color: var(--warn); font-weight: 600; }
+  .yield-bad { color: var(--bad); font-weight: 600; }
+  .empty { color: var(--muted); font-style: italic; padding: 16px; text-align: center; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat .value { font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .right { margin-left: auto; }
+  details > summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+  .stage-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 0.6fr;
+    gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .stage-row:last-child { border-bottom: 0; }
+  .stage-row .yield-cell { font-weight: 600; padding-bottom: 8px; }
+  .grade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .grade-cell label { font-size: 11px; }
+  .grade-cell input { width: 100%; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 700px) {
+    .stage-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cashew Process Unit Tracker</h1>
+  <div class="meta">
+    <button class="btn ghost small" id="exportBtn">Export</button>
+    <button class="btn ghost small" id="importBtn">Import</button>
+    <input type="file" id="importFile" accept="application/json" hidden />
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="dashboard" class="active">Dashboard</button>
+  <button data-tab="batches">Batches</button>
+  <button data-tab="batch" id="batchTab" style="display:none">Batch detail</button>
+  <button data-tab="inventory">Inventory</button>
+  <button data-tab="dispatch">Dispatch</button>
+</nav>
+
+<main>
+
+  <!-- DASHBOARD -->
+  <section class="view active" id="view-dashboard">
+    <h2>Overview</h2>
+    <div class="stat-grid" id="dashStats"></div>
+
+    <h3>Recent batches</h3>
+    <div class="panel" id="dashRecent"></div>
+
+    <h3>Inventory snapshot</h3>
+    <div class="panel" id="dashInventory"></div>
+  </section>
+
+  <!-- BATCHES -->
+  <section class="view" id="view-batches">
+    <div class="toolbar" style="margin-bottom:12px">
+      <h2 style="margin:0">Batches</h2>
+      <button class="btn right" id="newBatchBtn">+ New batch</button>
+    </div>
+
+    <div class="panel" id="newBatchPanel" hidden>
+      <h3 style="margin-top:0">Record raw nut intake</h3>
+      <div class="row">
+        <div>
+          <label>Lot no</label>
+          <input id="nb_lot" placeholder="e.g. L-2026-014" />
+        </div>
+        <div>
+          <label>Date</label>
+          <input type="date" id="nb_date" />
+        </div>
+        <div class="grow">
+          <label>Supplier / origin</label>
+          <input id="nb_supplier" placeholder="e.g. Cote d'Ivoire / local farmer" />
+        </div>
+        <div>
+          <label>RCN intake (kg)</label>
+          <input type="number" step="0.01" id="nb_rcn" />
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Notes</label>
+        <textarea id="nb_notes" placeholder="moisture %, defect %, count/kg, etc."></textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="nb_save">Save batch</button>
+        <button class="btn ghost" id="nb_cancel">Cancel</button>
+      </div>
+    </div>
+
+    <div class="panel" id="batchList"></div>
+  </section>
+
+  <!-- BATCH DETAIL -->
+  <section class="view" id="view-batch">
+    <div id="batchDetail"></div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="view" id="view-inventory">
+    <h2>Finished-goods inventory</h2>
+    <div class="hint">Stock per grade = total graded output across all batches − total dispatched.</div>
+    <div class="panel" id="inventoryTable"></div>
+  </section>
+
+  <!-- DISPATCH -->
+  <section class="view" id="view-dispatch">
+    <div class="toolbar" style="margin-bottom:12px">
+      <h2 style="margin:0">Dispatch</h2>
+      <button class="btn right" id="newDispatchBtn">+ New dispatch</button>
+    </div>
+
+    <div class="panel" id="newDispatchPanel" hidden>
+      <h3 style="margin-top:0">Record dispatch</h3>
+      <div class="row">
+        <div>
+          <label>Date</label>
+          <input type="date" id="nd_date" />
+        </div>
+        <div class="grow">
+          <label>Customer</label>
+          <input id="nd_customer" placeholder="e.g. Acme Foods Ltd" />
+        </div>
+        <div>
+          <label>Grade</label>
+          <select id="nd_grade"></select>
+        </div>
+        <div>
+          <label>Quantity (kg)</label>
+          <input type="number" step="0.01" id="nd_qty" />
+        </div>
+        <div>
+          <label>Source batch (optional)</label>
+          <select id="nd_batch"><option value="">—</option></select>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Notes</label>
+        <textarea id="nd_notes" placeholder="invoice no, vehicle, etc."></textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="nd_save">Save dispatch</button>
+        <button class="btn ghost" id="nd_cancel">Cancel</button>
+      </div>
+    </div>
+
+    <div class="panel" id="dispatchList"></div>
+  </section>
+
+</main>
+
+<script>
+"use strict";
+
+// ---------- Constants ----------
+const STORAGE_KEY = "cashew-tracker-v1";
+
+const DEFAULT_STAGES = [
+  "Cleaning / Sieving",
+  "Steaming / Conditioning",
+  "Shelling / Cutting",
+  "Drying (Borma)",
+  "Peeling",
+  "Grading",
+];
+
+// AFI / industry-standard cashew kernel grades
+const GRADES = [
+  // Whole white
+  "W180", "W210", "W240", "W320", "W400", "W450", "W500",
+  // Whole scorched
+  "SW", "SSW", "SW240", "SW320",
+  // Splits
+  "JH", "SS", "JS",
+  // Pieces (white)
+  "LWP", "SWP", "BB",
+  // Pieces (scorched)
+  "LSP", "SSP", "SPS", "SBB",
+  // Dessert / lower grade
+  "DW", "DP",
+];
+
+// ---------- State ----------
+let state = load() || { batches: [], dispatches: [] };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function today() { return new Date().toISOString().slice(0, 10); }
+function fmt(n, d = 2) {
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function pct(n, d = 1) {
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return Number(n).toFixed(d) + "%";
+}
+function yieldClass(p) {
+  if (p === null || isNaN(p)) return "";
+  if (p >= 80) return "yield-good";
+  if (p >= 50) return "yield-mid";
+  return "yield-bad";
+}
+
+// ---------- Computations ----------
+function batchGradedTotal(b) {
+  if (!b.grading || !b.grading.grades) return 0;
+  return Object.values(b.grading.grades).reduce((s, v) => s + (Number(v) || 0), 0);
+}
+function batchOverallYield(b) {
+  const total = batchGradedTotal(b);
+  return b.rcnKg > 0 ? (total / b.rcnKg) * 100 : null;
+}
+function batchStatus(b) {
+  if (b.grading && batchGradedTotal(b) > 0) return "done";
+  if ((b.stages || []).some(s => s.outputKg > 0)) return "open";
+  return "open";
+}
+function inventory() {
+  const stock = {};
+  for (const b of state.batches) {
+    if (!b.grading) continue;
+    for (const [g, q] of Object.entries(b.grading.grades || {})) {
+      stock[g] = (stock[g] || 0) + (Number(q) || 0);
+    }
+  }
+  for (const d of state.dispatches) {
+    stock[d.grade] = (stock[d.grade] || 0) - (Number(d.qtyKg) || 0);
+  }
+  return stock;
+}
+
+// ---------- Tabs ----------
+const tabs = document.getElementById("tabs");
+tabs.addEventListener("click", e => {
+  const btn = e.target.closest("button[data-tab]");
+  if (!btn) return;
+  showTab(btn.dataset.tab);
+});
+function showTab(name) {
+  for (const v of document.querySelectorAll("section.view")) {
+    v.classList.toggle("active", v.id === "view-" + name);
+  }
+  for (const b of tabs.querySelectorAll("button")) {
+    b.classList.toggle("active", b.dataset.tab === name);
+  }
+  if (name === "dashboard") renderDashboard();
+  if (name === "batches") renderBatchList();
+  if (name === "inventory") renderInventory();
+  if (name === "dispatch") renderDispatchList();
+}
+
+// ---------- Dashboard ----------
+function renderDashboard() {
+  const totalRcn = state.batches.reduce((s, b) => s + (b.rcnKg || 0), 0);
+  const totalKernel = state.batches.reduce((s, b) => s + batchGradedTotal(b), 0);
+  const overallYield = totalRcn > 0 ? (totalKernel / totalRcn) * 100 : null;
+  const inv = inventory();
+  const totalStock = Object.values(inv).reduce((s, v) => s + v, 0);
+
+  document.getElementById("dashStats").innerHTML = `
+    <div class="stat"><div class="label">Batches</div>
+      <div class="value">${state.batches.length}</div></div>
+    <div class="stat"><div class="label">Total RCN intake</div>
+      <div class="value">${fmt(totalRcn)}</div><div class="sub">kg</div></div>
+    <div class="stat"><div class="label">Total kernels graded</div>
+      <div class="value">${fmt(totalKernel)}</div><div class="sub">kg</div></div>
+    <div class="stat"><div class="label">Overall yield</div>
+      <div class="value ${yieldClass(overallYield)}">${pct(overallYield)}</div>
+      <div class="sub">kernels / RCN</div></div>
+    <div class="stat"><div class="label">Stock on hand</div>
+      <div class="value">${fmt(totalStock)}</div><div class="sub">kg across grades</div></div>
+    <div class="stat"><div class="label">Dispatches logged</div>
+      <div class="value">${state.dispatches.length}</div></div>
+  `;
+
+  // Recent batches
+  const recent = [...state.batches]
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .slice(0, 5);
+  if (!recent.length) {
+    document.getElementById("dashRecent").innerHTML = `<div class="empty">No batches yet — add one in the Batches tab.</div>`;
+  } else {
+    document.getElementById("dashRecent").innerHTML = `
+      <table><thead><tr>
+        <th>Lot</th><th>Date</th><th>Supplier</th>
+        <th class="num">RCN (kg)</th><th class="num">Kernel (kg)</th>
+        <th class="num">Yield</th><th>Status</th>
+      </tr></thead><tbody>
+      ${recent.map(b => {
+        const k = batchGradedTotal(b);
+        const y = batchOverallYield(b);
+        const s = batchStatus(b);
+        return `<tr class="clickable" data-bid="${b.id}">
+          <td><strong>${esc(b.lotNo || "—")}</strong></td>
+          <td>${esc(b.date || "—")}</td>
+          <td>${esc(b.supplier || "—")}</td>
+          <td class="num">${fmt(b.rcnKg)}</td>
+          <td class="num">${fmt(k)}</td>
+          <td class="num ${yieldClass(y)}">${pct(y)}</td>
+          <td><span class="badge ${s}">${s === "done" ? "Graded" : "In process"}</span></td>
+        </tr>`;
+      }).join("")}
+      </tbody></table>`;
+    document.getElementById("dashRecent").querySelectorAll("tr[data-bid]").forEach(tr => {
+      tr.addEventListener("click", () => openBatch(tr.dataset.bid));
+    });
+  }
+
+  // Inventory snapshot
+  const inv2 = inventory();
+  const rows = Object.entries(inv2).filter(([, v]) => Math.abs(v) > 0.001)
+    .sort((a, b) => b[1] - a[1]);
+  if (!rows.length) {
+    document.getElementById("dashInventory").innerHTML = `<div class="empty">No graded output yet.</div>`;
+  } else {
+    document.getElementById("dashInventory").innerHTML = `
+      <table><thead><tr><th>Grade</th><th class="num">Stock (kg)</th></tr></thead>
+      <tbody>${rows.map(([g, v]) =>
+        `<tr><td><span class="badge">${esc(g)}</span></td><td class="num">${fmt(v)}</td></tr>`
+      ).join("")}</tbody></table>`;
+  }
+}
+
+// ---------- Batches list ----------
+const newBatchPanel = document.getElementById("newBatchPanel");
+document.getElementById("newBatchBtn").onclick = () => {
+  newBatchPanel.hidden = false;
+  document.getElementById("nb_date").value = today();
+  document.getElementById("nb_lot").focus();
+};
+document.getElementById("nb_cancel").onclick = () => {
+  newBatchPanel.hidden = true;
+  ["nb_lot", "nb_supplier", "nb_rcn", "nb_notes"].forEach(id => document.getElementById(id).value = "");
+};
+document.getElementById("nb_save").onclick = () => {
+  const lot = document.getElementById("nb_lot").value.trim();
+  const date = document.getElementById("nb_date").value;
+  const supplier = document.getElementById("nb_supplier").value.trim();
+  const rcn = parseFloat(document.getElementById("nb_rcn").value);
+  const notes = document.getElementById("nb_notes").value.trim();
+  if (!lot) return alert("Lot no is required.");
+  if (!date) return alert("Date is required.");
+  if (!(rcn > 0)) return alert("RCN intake must be greater than 0.");
+  state.batches.push({
+    id: uid(), lotNo: lot, date, supplier, rcnKg: rcn, notes,
+    stages: DEFAULT_STAGES.map(name => ({ name, date: "", inputKg: null, outputKg: null, notes: "" })),
+    grading: null,
+  });
+  save();
+  document.getElementById("nb_cancel").click();
+  renderBatchList();
+};
+
+function renderBatchList() {
+  const el = document.getElementById("batchList");
+  if (!state.batches.length) {
+    el.innerHTML = `<div class="empty">No batches yet. Click <strong>+ New batch</strong> to record raw nut intake.</div>`;
+    return;
+  }
+  const sorted = [...state.batches].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  el.innerHTML = `
+    <table><thead><tr>
+      <th>Lot</th><th>Date</th><th>Supplier</th>
+      <th class="num">RCN (kg)</th><th class="num">Kernel (kg)</th>
+      <th class="num">Yield</th><th>Status</th><th></th>
+    </tr></thead><tbody>
+    ${sorted.map(b => {
+      const k = batchGradedTotal(b);
+      const y = batchOverallYield(b);
+      const s = batchStatus(b);
+      return `<tr class="clickable" data-bid="${b.id}">
+        <td><strong>${esc(b.lotNo)}</strong></td>
+        <td>${esc(b.date)}</td>
+        <td>${esc(b.supplier || "—")}</td>
+        <td class="num">${fmt(b.rcnKg)}</td>
+        <td class="num">${fmt(k)}</td>
+        <td class="num ${yieldClass(y)}">${pct(y)}</td>
+        <td><span class="badge ${s}">${s === "done" ? "Graded" : "In process"}</span></td>
+        <td><button class="btn ghost small" data-open="${b.id}">Open</button></td>
+      </tr>`;
+    }).join("")}
+    </tbody></table>`;
+  el.querySelectorAll("tr[data-bid]").forEach(tr => {
+    tr.addEventListener("click", e => {
+      if (e.target.tagName === "BUTTON") return;
+      openBatch(tr.dataset.bid);
+    });
+  });
+  el.querySelectorAll("button[data-open]").forEach(b =>
+    b.addEventListener("click", () => openBatch(b.dataset.open)));
+}
+
+// ---------- Batch detail ----------
+function openBatch(id) {
+  const b = state.batches.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById("batchTab").style.display = "";
+  document.getElementById("batchTab").dataset.tab = "batch";
+  showTab("batch");
+  renderBatchDetail(b);
+}
+
+function renderBatchDetail(b) {
+  const k = batchGradedTotal(b);
+  const y = batchOverallYield(b);
+  const totalLossKg = b.rcnKg - k;
+  const el = document.getElementById("batchDetail");
+
+  el.innerHTML = `
+    <div class="toolbar" style="margin-bottom:10px">
+      <button class="btn ghost small" id="bd_back">&larr; Back to batches</button>
+      <button class="btn danger small right" id="bd_delete">Delete batch</button>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <div><label>Lot no</label><input id="bd_lot" value="${esc(b.lotNo)}" /></div>
+        <div><label>Date</label><input type="date" id="bd_date" value="${esc(b.date)}" /></div>
+        <div class="grow"><label>Supplier / origin</label><input id="bd_supplier" value="${esc(b.supplier || "")}" /></div>
+        <div><label>RCN intake (kg)</label><input type="number" step="0.01" id="bd_rcn" value="${b.rcnKg}" /></div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Notes</label>
+        <textarea id="bd_notes">${esc(b.notes || "")}</textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="bd_saveHeader">Save header</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="label">RCN intake</div>
+        <div class="value">${fmt(b.rcnKg)}</div><div class="sub">kg</div></div>
+      <div class="stat"><div class="label">Final kernel output</div>
+        <div class="value">${fmt(k)}</div><div class="sub">kg graded</div></div>
+      <div class="stat"><div class="label">Overall yield</div>
+        <div class="value ${yieldClass(y)}">${pct(y)}</div>
+        <div class="sub">kernels / RCN</div></div>
+      <div class="stat"><div class="label">Total loss (shells + waste)</div>
+        <div class="value">${fmt(totalLossKg)}</div>
+        <div class="sub">${b.rcnKg > 0 ? pct((totalLossKg / b.rcnKg) * 100) : "—"} of RCN</div></div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin-top:0">Process stages</h3>
+      <div class="hint">Enter input and output weight (kg) for each stage. Yield % updates automatically.</div>
+      <div id="bd_stages"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="bd_saveStages">Save stages</button>
+        <button class="btn ghost small" id="bd_addStage">+ Add custom stage</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin-top:0">Grading output (final kernel split)</h3>
+      <div class="hint">Quantity (kg) per AFI grade. Leave blank for grades not produced. Total must reconcile with the grading-stage output.</div>
+      <div class="row" style="margin-bottom:8px">
+        <div><label>Grading date</label>
+          <input type="date" id="bd_gradingDate" value="${esc(b.grading?.date || "")}" /></div>
+        <div class="right" style="font-size:13px">
+          <strong>Total entered:</strong> <span id="bd_gradeTotal">0.00</span> kg
+        </div>
+      </div>
+      <div class="grade-grid" id="bd_gradeGrid"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="bd_saveGrading">Save grading</button>
+      </div>
+    </div>
+  `;
+
+  // Header
+  document.getElementById("bd_back").onclick = () => {
+    document.getElementById("batchTab").style.display = "none";
+    showTab("batches");
+  };
+  document.getElementById("bd_delete").onclick = () => {
+    if (!confirm(`Delete batch ${b.lotNo}? This cannot be undone.`)) return;
+    state.batches = state.batches.filter(x => x.id !== b.id);
+    save();
+    document.getElementById("batchTab").style.display = "none";
+    showTab("batches");
+  };
+  document.getElementById("bd_saveHeader").onclick = () => {
+    b.lotNo = document.getElementById("bd_lot").value.trim() || b.lotNo;
+    b.date = document.getElementById("bd_date").value;
+    b.supplier = document.getElementById("bd_supplier").value.trim();
+    b.rcnKg = parseFloat(document.getElementById("bd_rcn").value) || 0;
+    b.notes = document.getElementById("bd_notes").value.trim();
+    save();
+    renderBatchDetail(b);
+  };
+
+  // Stages
+  function stageYield(s) {
+    return (s.inputKg > 0 && s.outputKg >= 0) ? (s.outputKg / s.inputKg) * 100 : null;
+  }
+  function renderStages() {
+    document.getElementById("bd_stages").innerHTML = b.stages.map((s, i) => {
+      const inK = s.inputKg ?? "";
+      const outK = s.outputKg ?? "";
+      const y = stageYield(s);
+      return `<div class="stage-row" data-row="${i}">
+        <div><label>Stage ${i + 1}</label>
+          <input data-i="${i}" data-f="name" value="${esc(s.name)}" /></div>
+        <div><label>Date</label>
+          <input type="date" data-i="${i}" data-f="date" value="${esc(s.date || "")}" /></div>
+        <div><label>Input (kg)</label>
+          <input type="number" step="0.01" data-i="${i}" data-f="inputKg" value="${inK}" /></div>
+        <div><label>Output (kg)</label>
+          <input type="number" step="0.01" data-i="${i}" data-f="outputKg" value="${outK}" /></div>
+        <div class="yield-cell ${yieldClass(y)}" data-y="${i}">Yield: ${pct(y)}</div>
+        <div><button class="btn danger small" data-rm="${i}" title="Remove stage">×</button></div>
+      </div>`;
+    }).join("");
+
+    document.querySelectorAll("#bd_stages input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const i = +inp.dataset.i, f = inp.dataset.f;
+        if (f === "name" || f === "date") b.stages[i][f] = inp.value;
+        else b.stages[i][f] = inp.value === "" ? null : parseFloat(inp.value);
+        if (f === "inputKg" || f === "outputKg") {
+          const cell = document.querySelector(`[data-y="${i}"]`);
+          const y = stageYield(b.stages[i]);
+          cell.textContent = "Yield: " + pct(y);
+          cell.className = "yield-cell " + yieldClass(y);
+        }
+      });
+    });
+    document.querySelectorAll("#bd_stages button[data-rm]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = +btn.dataset.rm;
+        if (!confirm(`Remove stage "${b.stages[i].name}"?`)) return;
+        b.stages.splice(i, 1);
+        renderStages();
+      });
+    });
+  }
+  renderStages();
+  document.getElementById("bd_addStage").onclick = () => {
+    const name = prompt("Custom stage name:", "Conditioning");
+    if (!name) return;
+    b.stages.push({ name, date: "", inputKg: null, outputKg: null, notes: "" });
+    renderStages();
+  };
+  document.getElementById("bd_saveStages").onclick = () => {
+    save();
+    alert("Stages saved.");
+    renderBatchDetail(b);
+  };
+
+  // Grading
+  if (!b.grading) b.grading = { date: "", grades: {} };
+  function renderGradeGrid() {
+    document.getElementById("bd_gradeGrid").innerHTML = GRADES.map(g => {
+      const v = b.grading.grades[g] ?? "";
+      return `<div class="grade-cell">
+        <label>${g}</label>
+        <input type="number" step="0.01" data-g="${g}" value="${v}" placeholder="kg" />
+      </div>`;
+    }).join("");
+    document.querySelectorAll("#bd_gradeGrid input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const g = inp.dataset.g;
+        const v = inp.value === "" ? null : parseFloat(inp.value);
+        if (v === null || isNaN(v)) delete b.grading.grades[g];
+        else b.grading.grades[g] = v;
+        document.getElementById("bd_gradeTotal").textContent = fmt(batchGradedTotal(b));
+      });
+    });
+    document.getElementById("bd_gradeTotal").textContent = fmt(batchGradedTotal(b));
+  }
+  renderGradeGrid();
+  document.getElementById("bd_saveGrading").onclick = () => {
+    b.grading.date = document.getElementById("bd_gradingDate").value;
+    save();
+    alert("Grading saved.");
+    renderBatchDetail(b);
+  };
+}
+
+// ---------- Inventory ----------
+function renderInventory() {
+  const inv = inventory();
+  const el = document.getElementById("inventoryTable");
+  const rows = Object.entries(inv)
+    .filter(([, v]) => Math.abs(v) > 0.001)
+    .sort((a, b) => b[1] - a[1]);
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty">No graded output recorded yet. Add grading to a batch to see stock here.</div>`;
+    return;
+  }
+  // Per-grade breakdown: produced, dispatched, balance
+  const produced = {};
+  for (const b of state.batches) {
+    for (const [g, q] of Object.entries(b.grading?.grades || {})) {
+      produced[g] = (produced[g] || 0) + (Number(q) || 0);
+    }
+  }
+  const dispatched = {};
+  for (const d of state.dispatches) {
+    dispatched[d.grade] = (dispatched[d.grade] || 0) + (Number(d.qtyKg) || 0);
+  }
+  const allGrades = new Set([...Object.keys(produced), ...Object.keys(dispatched)]);
+  const list = [...allGrades].sort((a, b) => (inv[b] || 0) - (inv[a] || 0));
+  let totalProd = 0, totalDisp = 0, totalBal = 0;
+  el.innerHTML = `
+    <table><thead><tr>
+      <th>Grade</th>
+      <th class="num">Produced (kg)</th>
+      <th class="num">Dispatched (kg)</th>
+      <th class="num">Balance (kg)</th>
+    </tr></thead><tbody>
+    ${list.map(g => {
+      const p = produced[g] || 0, d = dispatched[g] || 0, bal = p - d;
+      totalProd += p; totalDisp += d; totalBal += bal;
+      return `<tr>
+        <td><span class="badge">${esc(g)}</span></td>
+        <td class="num">${fmt(p)}</td>
+        <td class="num">${fmt(d)}</td>
+        <td class="num ${bal < 0 ? "yield-bad" : ""}"><strong>${fmt(bal)}</strong></td>
+      </tr>`;
+    }).join("")}
+    <tr style="background:var(--accent-soft);font-weight:600">
+      <td>Total</td>
+      <td class="num">${fmt(totalProd)}</td>
+      <td class="num">${fmt(totalDisp)}</td>
+      <td class="num">${fmt(totalBal)}</td>
+    </tr>
+    </tbody></table>`;
+}
+
+// ---------- Dispatch ----------
+const newDispatchPanel = document.getElementById("newDispatchPanel");
+document.getElementById("newDispatchBtn").onclick = () => {
+  newDispatchPanel.hidden = false;
+  document.getElementById("nd_date").value = today();
+  // populate grade & batch dropdowns
+  const inv = inventory();
+  const grades = Object.keys(inv).filter(g => inv[g] > 0.001).sort();
+  const all = grades.length ? grades : GRADES;
+  document.getElementById("nd_grade").innerHTML =
+    all.map(g => `<option value="${esc(g)}">${esc(g)}${inv[g] ? ` (stock ${fmt(inv[g])} kg)` : ""}</option>`).join("");
+  document.getElementById("nd_batch").innerHTML =
+    `<option value="">—</option>` +
+    state.batches.map(b => `<option value="${b.id}">${esc(b.lotNo)} (${esc(b.date)})</option>`).join("");
+  document.getElementById("nd_customer").focus();
+};
+document.getElementById("nd_cancel").onclick = () => {
+  newDispatchPanel.hidden = true;
+  ["nd_customer", "nd_qty", "nd_notes"].forEach(id => document.getElementById(id).value = "");
+};
+document.getElementById("nd_save").onclick = () => {
+  const date = document.getElementById("nd_date").value;
+  const customer = document.getElementById("nd_customer").value.trim();
+  const grade = document.getElementById("nd_grade").value;
+  const qty = parseFloat(document.getElementById("nd_qty").value);
+  const batchId = document.getElementById("nd_batch").value || null;
+  const notes = document.getElementById("nd_notes").value.trim();
+  if (!date) return alert("Date is required.");
+  if (!customer) return alert("Customer is required.");
+  if (!grade) return alert("Grade is required.");
+  if (!(qty > 0)) return alert("Quantity must be greater than 0.");
+  state.dispatches.push({ id: uid(), date, customer, grade, qtyKg: qty, batchId, notes });
+  save();
+  document.getElementById("nd_cancel").click();
+  renderDispatchList();
+};
+
+function renderDispatchList() {
+  const el = document.getElementById("dispatchList");
+  if (!state.dispatches.length) {
+    el.innerHTML = `<div class="empty">No dispatches yet.</div>`;
+    return;
+  }
+  const sorted = [...state.dispatches].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  el.innerHTML = `
+    <table><thead><tr>
+      <th>Date</th><th>Customer</th><th>Grade</th>
+      <th class="num">Qty (kg)</th><th>Source batch</th><th>Notes</th><th></th>
+    </tr></thead><tbody>
+    ${sorted.map(d => {
+      const b = state.batches.find(x => x.id === d.batchId);
+      return `<tr>
+        <td>${esc(d.date)}</td>
+        <td>${esc(d.customer)}</td>
+        <td><span class="badge">${esc(d.grade)}</span></td>
+        <td class="num">${fmt(d.qtyKg)}</td>
+        <td>${b ? esc(b.lotNo) : "—"}</td>
+        <td>${esc(d.notes || "")}</td>
+        <td><button class="btn danger small" data-rm="${d.id}">Delete</button></td>
+      </tr>`;
+    }).join("")}
+    </tbody></table>`;
+  el.querySelectorAll("button[data-rm]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      if (!confirm("Delete this dispatch?")) return;
+      state.dispatches = state.dispatches.filter(d => d.id !== btn.dataset.rm);
+      save();
+      renderDispatchList();
+    }));
+}
+
+// ---------- Export / Import ----------
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cashew-tracker-${today()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (!obj || !Array.isArray(obj.batches) || !Array.isArray(obj.dispatches))
+        throw new Error("invalid file");
+      if (!confirm("This will replace the current data. Continue?")) return;
+      state = obj;
+      save();
+      showTab("dashboard");
+    } catch (err) {
+      alert("Could not import: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+};
+
+// ---------- Helpers ----------
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+// ---------- Init ----------
+renderDashboard();
+</script>
+</body>
+</html>
